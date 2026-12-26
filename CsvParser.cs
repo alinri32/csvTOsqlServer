@@ -8,14 +8,17 @@ namespace csvTOsqlServer
     /// </summary>
     internal sealed class CsvRecord
     {
-        public CsvRecord(int lineNumber, string[] fields)
+        public CsvRecord(int lineNumber, string[] fields, bool[] quoted)
         {
             LineNumber = lineNumber;
             Fields = fields;
+            Quoted = quoted;
         }
 
         public int LineNumber { get; }
         public string[] Fields { get; }
+        /// <summary>برای هر فیلد مشخص می‌کند که آیا مقدار داخل نقل‌قول ("...") بوده است یا نه</summary>
+        public bool[] Quoted { get; }
     }
 
     /// <summary>
@@ -95,7 +98,7 @@ namespace csvTOsqlServer
                     throw new CsvImportException(
                         $"خط {rec.LineNumber}: تعداد ستون‌ها ({rec.Fields.Length}) با تعداد ستون‌های ردیف اول ({headers.Length}) برابر نیست.");
                 }
-                rows.Add(new CsvRecord(rec.LineNumber, rec.Fields));
+                rows.Add(new CsvRecord(rec.LineNumber, rec.Fields, rec.QuotedFields));
             }
 
             return new CsvDocument(delimiter, encodingName, headers, rows);
@@ -197,20 +200,23 @@ namespace csvTOsqlServer
 
         private sealed class RawRecord
         {
-            public RawRecord(int lineNumber, string[] fields)
+            public RawRecord(int lineNumber, string[] fields, bool[] quotedFields)
             {
                 LineNumber = lineNumber;
                 Fields = fields;
+                QuotedFields = quotedFields;
             }
 
             public int LineNumber { get; }
             public string[] Fields { get; }
+            public bool[] QuotedFields { get; }
         }
 
         private static List<RawRecord> ParseRecords(string text, char delimiter)
         {
             var records = new List<RawRecord>();
             var fields = new List<string>();
+            var quotedFlags = new List<bool>();
             var sb = new StringBuilder();
 
             bool inQuotes = false;
@@ -224,6 +230,7 @@ namespace csvTOsqlServer
             {
                 // فیلدهای بدون نقل‌قول: فاصله‌های ابتدا و انتها حذف می‌شوند؛ داخل نقل‌قول دست‌نخورده می‌ماند
                 fields.Add(fieldWasQuoted ? sb.ToString() : sb.ToString().Trim(' ', '\t'));
+                quotedFlags.Add(fieldWasQuoted);
                 sb.Clear();
                 fieldWasQuoted = false;
             }
@@ -235,9 +242,10 @@ namespace csvTOsqlServer
                 EndField();
                 if (hasContent)
                 {
-                    records.Add(new RawRecord(recordStartLine, fields.ToArray()));
+                    records.Add(new RawRecord(recordStartLine, fields.ToArray(), quotedFlags.ToArray()));
                 }
                 fields.Clear();
+                quotedFlags.Clear();
                 recordHasContent = false;
             }
 

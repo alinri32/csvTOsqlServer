@@ -224,7 +224,12 @@ namespace csvTOsqlServer
                 {
                     bool isKey = i == 0;
                     var values = new List<string>(doc.Rows.Count);
-                    foreach (CsvRecord row in doc.Rows) values.Add(row.Fields[i]);
+                    foreach (CsvRecord row in doc.Rows)
+                    {
+                        string raw = row.Fields[i];
+                        // NULL بدون نقل‌قول در استنتاج نوع مثل مقدار خالی (NULL) در نظر گرفته می‌شود
+                        values.Add(ValueParser.IsNullToken(raw, row.Quoted[i]) ? string.Empty : raw);
+                    }
 
                     SqlTypeInfo type = SqlTypeInference.Infer(values, isKey, doc.Headers[i]);
                     targetColumns.Add(new SqlColumnInfo
@@ -349,19 +354,19 @@ namespace csvTOsqlServer
                 {
                     ColumnMapping m = mappings[i];
                     string raw = record.Fields[m.CsvIndex];
-                    object value = ValueParser.ConvertValue(raw, m.Column, record.LineNumber);
+                    object value = ValueParser.ConvertValue(raw, record.Quoted[m.CsvIndex], m.Column, record.LineNumber);
 
                     if (value is DBNull)
                     {
                         if (m.Column.IsKeyColumn)
                         {
                             throw new CsvImportException(
-                                $"خط {record.LineNumber} (رکورد {rowNumber}): مقدار ستون کلید «{m.Column.Name}» خالی است؛ ستون کلید نمی‌تواند خالی باشد.");
+                                $"خط {record.LineNumber} (رکورد {rowNumber}): مقدار ستون کلید «{m.Column.Name}» خالی (NULL) است؛ ستون کلید نمی‌تواند خالی باشد.");
                         }
                         if (!m.Column.IsNullable)
                         {
                             throw new CsvImportException(
-                                $"خط {record.LineNumber} (رکورد {rowNumber}): مقدار ستون «{m.Column.Name}» خالی است در حالی که این ستون NOT NULL است.");
+                                $"خط {record.LineNumber} (رکورد {rowNumber}): مقدار ستون «{m.Column.Name}» خالی (NULL) است در حالی که این ستون NOT NULL است.");
                         }
                     }
 

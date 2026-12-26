@@ -260,12 +260,19 @@ namespace csvTOsqlServer
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         /// <summary>
-        /// مقدار خالی ("") به DBNull تبدیل می‌شود. در صورت نامعتبر بودن مقدار، CsvImportException با
-        /// شماره خط و نام ستون پرتاب می‌شود.
+        /// مقدار «NULL» بدون نقل‌قول (بدون حساسیت به بزرگی/کوچکی حروف) نشانه SQL NULL است؛
+        /// مانند خروجی CSV از SSMS. اگر مقدار داخل نقل‌قول باشد ("NULL") متن واقعی NULL در نظر گرفته می‌شود.
         /// </summary>
-        public static object ConvertValue(string raw, SqlColumnInfo column, int csvLine)
+        public static bool IsNullToken(string raw, bool isQuoted)
+            => !isQuoted && raw.Length > 0 && raw.Trim().Equals("NULL", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// مقدار خالی ("") یا NULL بدون نقل‌قول به DBNull تبدیل می‌شود. در صورت نامعتبر بودن مقدار،
+        /// CsvImportException با شماره خط و نام ستون پرتاب می‌شود.
+        /// </summary>
+        public static object ConvertValue(string raw, bool isQuoted, SqlColumnInfo column, int csvLine)
         {
-            if (raw.Length == 0)
+            if (raw.Length == 0 || IsNullToken(raw, isQuoted))
                 return DBNull.Value;
 
             SqlTypeInfo type = column.Type;
